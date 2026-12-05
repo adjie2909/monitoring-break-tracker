@@ -1,0 +1,727 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Pos Security — Pencatatan Istirahat</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link rel="icon" type="image/png" href="{{ url_for('static', filename='assets/logo-indogrosir.png') }}">
+    <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['"Plus Jakarta Sans"', 'sans-serif'],
+                        mono: ['"JetBrains Mono"', 'monospace'],
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        /* Custom Keyframes & Transitions */
+        @keyframes panelEnter {
+            from { opacity: 0; transform: translateY(12px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        @keyframes cardPop {
+            0% { transform: scale(1); }
+            45% { transform: scale(0.95); }
+            80% { transform: scale(1.02); }
+            100% { transform: scale(1); }
+        }
+        @keyframes shakeError {
+            0%, 100% { transform: translateX(0); }
+            20%, 60% { transform: translateX(-6px); }
+            40%, 80% { transform: translateX(6px); }
+        }
+        @keyframes cardExitRight {
+            to { opacity: 0; transform: translateX(24px) scale(0.97); }
+        }
+        @keyframes pulseRing {
+            0% { transform: scale(0.95); opacity: 0.7; }
+            70% { transform: scale(1.8); opacity: 0; }
+            100% { transform: scale(1.8); opacity: 0; }
+        }
+        @keyframes iconDraw {
+            from { stroke-dashoffset: 40; }
+            to { stroke-dashoffset: 0; }
+        }
+
+        .animate-panel {
+            animation: panelEnter 0.45s cubic-bezier(0.16, 1, 0.3, 1) both;
+        }
+        .animate-panel-delay {
+            animation: panelEnter 0.45s cubic-bezier(0.16, 1, 0.3, 1) 0.08s both;
+        }
+        .animate-pop {
+            animation: cardPop 0.32s cubic-bezier(0.34, 1.56, 0.64, 1);
+        }
+        .animate-shake {
+            animation: shakeError 0.38s cubic-bezier(0.36, 0.07, 0.19, 0.97);
+        }
+        .animate-card-exit {
+            animation: cardExitRight 0.35s cubic-bezier(0.4, 0, 0.2, 1) forwards;
+        }
+        .status-ping::before {
+            content: '';
+            position: absolute;
+            inset: 0;
+            border-radius: 9999px;
+            background-color: #059669;
+            animation: pulseRing 2s cubic-bezier(0.24, 0, 0.38, 1) infinite;
+        }
+
+        /* Custom Dropdown Autocomplete Transition */
+        .custom-dropdown {
+            opacity: 0;
+            transform: translateY(-6px) scale(0.98);
+            pointer-events: none;
+            transition: opacity 0.2s cubic-bezier(0.16, 1, 0.3, 1), transform 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+        }
+        .custom-dropdown.open {
+            opacity: 1;
+            transform: translateY(0) scale(1);
+            pointer-events: auto;
+        }
+
+        /* Sweet Pop-up Backdrop & Card Transitions */
+        .sweet-backdrop {
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 0.22s ease;
+        }
+        .sweet-backdrop.show {
+            opacity: 1;
+            pointer-events: auto;
+        }
+        .sweet-card {
+            opacity: 0;
+            transform: scale(0.86) translateY(14px);
+            transition: opacity 0.26s cubic-bezier(0.16, 1, 0.3, 1), transform 0.32s cubic-bezier(0.34, 1.56, 0.64, 1);
+        }
+        .sweet-backdrop.show .sweet-card {
+            opacity: 1;
+            transform: scale(1) translateY(0);
+        }
+        .sweet-icon-path {
+            stroke-dasharray: 40;
+            stroke-dashoffset: 40;
+        }
+        .sweet-backdrop.show .sweet-icon-path {
+            animation: iconDraw 0.45s cubic-bezier(0.65, 0, 0.45, 1) 0.12s forwards;
+        }
+    </style>
+</head>
+<body class="bg-stone-100 text-stone-900 min-h-screen antialiased selection:bg-emerald-600 selection:text-white">
+
+    <!-- Top Navigation Bar -->
+    <header class="bg-white/90 backdrop-blur-md border-b border-stone-200 sticky top-0 z-30">
+        <div class="max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between">
+            <div class="flex items-center gap-3">
+                <img src="{{ url_for('static', filename='assets/logo-indogrosir.png') }}"
+                     alt="Logo Indogrosir"
+                     class="h-10 w-auto object-contain transition-transform duration-200 hover:scale-105">
+                <div>
+                    <div class="flex items-center gap-2">
+                        <h1 class="font-bold text-base text-stone-900 leading-none">Pos Security</h1>
+                        <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">
+                            <span class="relative w-1.5 h-1.5 rounded-full bg-emerald-600 status-ping"></span>
+                            <span>Aktif</span>
+                        </span>
+                    </div>
+                    <p class="text-xs text-stone-500 mt-0.5">Pencatatan Keluar & Masuk Istirahat</p>
+                </div>
+            </div>
+
+            <div class="flex items-center gap-4 sm:gap-6">
+                <div class="text-right hidden sm:block">
+                    <div id="dateDisplay" class="text-[11px] font-medium text-stone-500"></div>
+                    <div id="clock" class="font-mono text-lg font-bold text-stone-900 leading-tight"></div>
+                </div>
+                <a href="/dashboard"
+                   class="group inline-flex items-center gap-2 px-3.5 py-2 rounded-lg text-xs font-semibold text-stone-700 bg-stone-100 hover:bg-stone-200 active:scale-95 border border-stone-200 transition-all duration-200">
+                    <span>Report</span>
+                    <svg class="w-3.5 h-3.5 transition-transform duration-200 group-hover:translate-x-0.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M13.5 4.5L21 12m0 0l-7.5 7.5M21 12H3"/></svg>
+                </a>
+            </div>
+        </div>
+    </header>
+
+    <main class="max-w-6xl mx-auto px-4 sm:px-6 py-6 sm:py-8">
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+
+            <!-- Kolom Kiri: Form Pencatatan Keluar -->
+            <section id="formSection" class="animate-panel lg:col-span-5 bg-white border border-stone-200 rounded-2xl p-6 shadow-xs">
+                <div class="mb-5">
+                    <span class="text-xs font-semibold uppercase tracking-wider text-emerald-700">Langkah 1</span>
+                    <h2 class="text-lg font-bold text-stone-900 mt-0.5">Catat Karyawan Keluar</h2>
+                    <p class="text-xs text-stone-500 mt-1">Ketik nama karyawan lalu pilih divisinya di bawah ini.</p>
+                </div>
+
+                <form id="breakForm" novalidate class="space-y-5">
+                    <!-- Input Nama dengan Custom Autocomplete -->
+                    <div id="nameFieldWrapper" class="relative">
+                        <label for="empName" class="block text-xs font-semibold text-stone-700 mb-1.5">
+                            Nama Lengkap Karyawan
+                        </label>
+                        <div class="relative">
+                            <input type="text" id="empName" autocomplete="off"
+                                   class="w-full pl-4 pr-16 py-3 text-base font-medium bg-stone-50 border border-stone-300 rounded-xl text-stone-900 placeholder:text-stone-400 focus:bg-white focus:outline-none focus:ring-2 focus:ring-stone-900 focus:border-stone-900 transition-all duration-200"
+                                   placeholder="Contoh: Ilham Prama">
+                            <button type="button" id="clearNameBtn" onclick="clearNameInput()"
+                                    class="opacity-0 pointer-events-none scale-90 absolute right-3 top-1/2 -translate-y-1/2 text-xs font-semibold text-stone-400 hover:text-stone-800 hover:bg-stone-200/70 px-2 py-1 rounded-lg transition-all duration-150">
+                                Hapus
+                            </button>
+                        </div>
+
+                        <!-- Custom Dropdown Saran Nama -->
+                        <div id="customDropdown"
+                             class="custom-dropdown absolute left-0 right-0 mt-1.5 bg-white border border-stone-200 rounded-xl shadow-lg max-h-52 overflow-y-auto z-40 divide-y divide-stone-100">
+                        </div>
+                    </div>
+
+                    <!-- Pilih Divisi dengan Tombol Besar -->
+                    <div id="divisionFieldWrapper">
+                        <div class="flex items-center justify-between mb-2">
+                            <label class="block text-xs font-semibold text-stone-700">Pilih Divisi</label>
+                            <span id="selectedDivLabel" class="text-xs font-semibold text-emerald-700 transition-opacity duration-200 opacity-0"></span>
+                        </div>
+                        <input type="hidden" id="empDivision">
+                        <div class="grid grid-cols-2 gap-2" id="divisionGrid">
+                            {% for div in divisions %}
+                            <button type="button"
+                                    onclick="selectDivision('{{ div }}', this)"
+                                    data-div="{{ div }}"
+                                    class="div-btn text-left px-3.5 py-2.5 rounded-xl border border-stone-200 bg-stone-50 hover:bg-stone-100 active:scale-95 text-xs font-semibold text-stone-700 transition-all duration-200 flex items-center justify-between">
+                                <span>{{ div }}</span>
+                                <span class="check-dot w-2 h-2 rounded-full bg-transparent transition-all duration-200 scale-50"></span>
+                            </button>
+                            {% endfor %}
+                        </div>
+                    </div>
+
+                    <button type="submit" id="submitBtn"
+                            class="w-full py-3.5 px-4 bg-stone-900 hover:bg-stone-800 active:scale-[0.98] text-white font-semibold text-sm rounded-xl transition-all duration-200 flex items-center justify-center gap-2 shadow-xs">
+                        <svg id="submitIcon" class="w-4 h-4 transition-transform duration-200" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 6v6h4.5m4.5 0a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+                        <svg id="submitSpinner" class="hidden w-4 h-4 animate-spin" fill="none" viewBox="0 0 24 24">
+                            <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+                            <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v4a4 4 0 00-4 4H4z"></path>
+                        </svg>
+                        <span id="submitText">Catat Jam Keluar Istirahat</span>
+                    </button>
+                </form>
+            </section>
+
+            <!-- Kolom Kanan: Daftar Sedang Istirahat di Luar -->
+            <section class="animate-panel-delay lg:col-span-7 bg-white border border-stone-200 rounded-2xl p-6 shadow-xs">
+                <div class="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-stone-200">
+                    <div>
+                        <span class="text-xs font-semibold uppercase tracking-wider text-blue-700">Langkah 2</span>
+                        <h2 class="text-lg font-bold text-stone-900 mt-0.5">Sedang Istirahat di Luar</h2>
+                        <p class="text-xs text-stone-500 mt-0.5">Tekan tombol <strong class="text-stone-700">Catat Masuk</strong> saat karyawan kembali ke pos.</p>
+                    </div>
+                    <div class="flex items-center gap-2 bg-blue-50 border border-blue-200 px-3.5 py-2 rounded-xl transition-transform duration-200 hover:scale-105">
+                        <span class="text-xs font-medium text-blue-800">Total di luar:</span>
+                        <span id="activeCountBadge" class="font-mono text-base font-bold text-blue-900">{{ active_logs|length }}</span>
+                    </div>
+                </div>
+
+                <!-- Pencarian Cepat di Daftar -->
+                {% if active_logs|length > 0 %}
+                <div class="mt-4 relative">
+                    <input type="text" id="searchActive" onkeyup="filterActiveList()"
+                           placeholder="Cari nama karyawan yang akan masuk kembali..."
+                           class="w-full pl-9 pr-3.5 py-2.5 text-xs bg-stone-50 border border-stone-200 rounded-xl focus:bg-white focus:outline-none focus:ring-2 focus:ring-stone-900/10 focus:border-stone-400 transition-all duration-200">
+                    <svg class="w-4 h-4 text-stone-400 absolute left-3 top-1/2 -translate-y-1/2" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-5.197-5.197m0 0A7.5 7.5 0 105.196 5.196a7.5 7.5 0 0010.607 10.607z"/></svg>
+                </div>
+                {% endif %}
+
+                <!-- Daftar Kartu Karyawan di Luar -->
+                <div id="activeListContainer" class="mt-4 space-y-2.5">
+                    {% for log in active_logs %}
+                    <div class="active-card flex flex-wrap sm:flex-nowrap items-center justify-between gap-3 p-3.5 rounded-xl border border-stone-200 bg-stone-50/70 hover:bg-white hover:border-stone-300 hover:shadow-xs hover:-translate-y-0.5 transition-all duration-200"
+                         data-index="{{ loop.index0 }}"
+                         data-search="{{ log.employee.name|lower }} {{ log.employee.division|lower }}"
+                         data-breakout="{{ log.break_out.strftime('%Y-%m-%dT%H:%M:%S') }}">
+                        <div class="min-w-0">
+                            <div class="flex items-center gap-2">
+                                <span class="font-bold text-sm text-stone-900 truncate">{{ log.employee.name }}</span>
+                                <span class="px-2 py-0.5 rounded-md text-[11px] font-semibold bg-stone-200/70 text-stone-700">
+                                    {{ log.employee.division }}
+                                </span>
+                            </div>
+                            <div class="flex items-center gap-3 mt-1 text-xs text-stone-500">
+                                <span>Keluar: <strong class="font-mono text-stone-800">{{ log.break_out.strftime('%H:%M') }}</strong></span>
+                                <span>•</span>
+                                <span class="elapsed-badge font-medium text-blue-700 transition-colors duration-300">Menghitung durasi...</span>
+                            </div>
+                        </div>
+
+                        <button type="button"
+                                onclick="confirmReturn('{{ log.employee.name }}', '{{ log.employee.division }}', '{{ log.break_out.strftime('%H:%M') }}', this)"
+                                class="w-full sm:w-auto shrink-0 px-4 py-2.5 bg-emerald-600 hover:bg-emerald-700 active:scale-95 text-white text-xs font-bold rounded-lg transition-all duration-200 inline-flex items-center justify-center gap-1.5 shadow-2xs">
+                            <svg class="btn-check w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4.5 12.75l6 6 9-13.5"/></svg>
+                            <svg class="btn-spin hidden w-3.5 h-3.5 animate-spin" fill="none" viewBox="0 0 24 24">
+                                <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+                                <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v4a4 4 0 00-4 4H4z"></path>
+                            </svg>
+                            <span class="btn-label">Catat Masuk</span>
+                        </button>
+                    </div>
+                    {% else %}
+                    <div class="py-12 px-4 text-center border border-dashed border-stone-200 rounded-xl bg-stone-50/50 animate-panel">
+                        <div class="w-10 h-10 rounded-full bg-stone-100 text-stone-400 flex items-center justify-center mx-auto mb-2.5">
+                            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75L11.25 15 15 9.75M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+                        </div>
+                        <p class="text-sm font-semibold text-stone-700">Semua karyawan berada di dalam area kerja</p>
+                        <p class="text-xs text-stone-500 mt-0.5">Belum ada karyawan yang sedang keluar istirahat saat ini.</p>
+                    </div>
+                    {% endfor %}
+                </div>
+            </section>
+        </div>
+    </main>
+
+    <!-- SWEET POP-UP MODAL -->
+    <div id="sweetModal" class="sweet-backdrop fixed inset-0 z-50 bg-stone-950/45 backdrop-blur-xs flex items-center justify-center p-4">
+        <div class="sweet-card bg-white border border-stone-200 rounded-3xl max-w-sm w-full p-6 sm:p-7 text-center shadow-2xl">
+            <div id="sweetIconCircle" class="w-16 h-16 rounded-full mx-auto mb-4 flex items-center justify-center"></div>
+
+            <span id="sweetBadge" class="inline-block px-2.5 py-0.5 rounded-full text-[11px] font-bold uppercase tracking-wider mb-2"></span>
+            <h3 id="sweetTitle" class="text-lg font-bold text-stone-900 leading-snug"></h3>
+            <p id="sweetMessage" class="text-xs sm:text-sm text-stone-500 mt-1.5 leading-relaxed"></p>
+
+            <div id="sweetActions" class="mt-6 flex items-center justify-center gap-2.5"></div>
+        </div>
+    </div>
+
+    <!-- Data Master Karyawan disimpan di atribut data-* agar bersih dari error linter JS -->
+    <div id="employeesData" class="hidden"
+         data-employees='[{% for emp in employees %}{"name": {{ emp.name|tojson }}, "division": {{ emp.division|tojson }}}{{ "," if not loop.last else "" }}{% endfor %}]'>
+    </div>
+
+    <script>
+        const employeesRaw = document.getElementById('employeesData').getAttribute('data-employees') || '[]';
+        const employeesMaster = JSON.parse(employeesRaw);
+        const clockEl = document.getElementById('clock');
+        const dateDisplayEl = document.getElementById('dateDisplay');
+        const form = document.getElementById('breakForm');
+        const nameInput = document.getElementById('empName');
+        const clearNameBtn = document.getElementById('clearNameBtn');
+        const dropdownEl = document.getElementById('customDropdown');
+        const divInput = document.getElementById('empDivision');
+        const selectedDivLabel = document.getElementById('selectedDivLabel');
+        const sweetModal = document.getElementById('sweetModal');
+        let activeDropdownIdx = -1;
+        let pendingReloadOnClose = false;
+
+        // Terapkan staggered animation delay ke kartu aktif via JS
+        document.querySelectorAll('.active-card').forEach(card => {
+            const idx = parseInt(card.getAttribute('data-index') || '0', 10);
+            card.style.animation = `panelEnter 0.35s cubic-bezier(0.16, 1, 0.3, 1) ${idx * 0.04}s both`;
+        });
+
+        // 1. Jam & Tanggal Real-time
+        function updateClock() {
+            const now = new Date();
+            clockEl.innerText = now.toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+            dateDisplayEl.innerText = now.toLocaleDateString('id-ID', { weekday: 'long', day: 'numeric', month: 'short', year: 'numeric' });
+        }
+        updateClock();
+        setInterval(updateClock, 1000);
+
+        // 2. Hitung durasi berjalan untuk karyawan yang sedang di luar
+        function updateElapsedTimers() {
+            const now = new Date();
+            document.querySelectorAll('.active-card').forEach(card => {
+                const breakOutStr = card.getAttribute('data-breakout');
+                const badge = card.querySelector('.elapsed-badge');
+                if (!breakOutStr || !badge) return;
+
+                const outTime = new Date(breakOutStr);
+                const diffMins = Math.max(0, Math.floor((now - outTime) / 60000));
+                badge.innerText = `Sudah ${diffMins} menit di luar`;
+
+                badge.classList.remove('text-blue-700', 'text-amber-700', 'text-red-700', 'font-bold');
+                if (diffMins > 60) {
+                    badge.classList.add('text-red-700', 'font-bold');
+                    badge.innerText = `Terlambat (${diffMins} mnt)`;
+                } else if (diffMins >= 50) {
+                    badge.classList.add('text-amber-700', 'font-bold');
+                } else {
+                    badge.classList.add('text-blue-700');
+                }
+            });
+        }
+        updateElapsedTimers();
+        setInterval(updateElapsedTimers, 15000);
+
+        // 3. Sweet Pop-up Engine (Manual Close oleh User)
+        function openSweetPopup({ type = 'success', badge = '', title = '', message = '', confirmText = 'Oke, Mengerti', cancelText = null, onConfirm = null, reloadOnClose = false }) {
+            pendingReloadOnClose = reloadOnClose;
+            const iconCircle = document.getElementById('sweetIconCircle');
+            const badgeEl = document.getElementById('sweetBadge');
+            const titleEl = document.getElementById('sweetTitle');
+            const msgEl = document.getElementById('sweetMessage');
+            const actionsEl = document.getElementById('sweetActions');
+
+            const styles = {
+                out: {
+                    circle: 'bg-blue-50 text-blue-600 ring-8 ring-blue-50/60',
+                    badge: 'bg-blue-100 text-blue-800',
+                    btn: 'bg-blue-600 hover:bg-blue-700 text-white',
+                    svg: `<svg class="w-8 h-8" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path class="sweet-icon-path" stroke-linecap="round" stroke-linejoin="round" d="M12 6v6l4 2"/></svg>`
+                },
+                in: {
+                    circle: 'bg-emerald-50 text-emerald-600 ring-8 ring-emerald-50/60',
+                    badge: 'bg-emerald-100 text-emerald-800',
+                    btn: 'bg-emerald-600 hover:bg-emerald-700 text-white',
+                    svg: `<svg class="w-8 h-8" fill="none" stroke="currentColor" stroke-width="2.8" viewBox="0 0 24 24"><path class="sweet-icon-path" stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg>`
+                },
+                confirm: {
+                    circle: 'bg-amber-50 text-amber-600 ring-8 ring-amber-50/60',
+                    badge: 'bg-amber-100 text-amber-800',
+                    btn: 'bg-emerald-600 hover:bg-emerald-700 text-white',
+                    svg: `<svg class="w-8 h-8" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path class="sweet-icon-path" stroke-linecap="round" stroke-linejoin="round" d="M12 9v3.75m0 3.75h.008v.008H12v-.008z"/></svg>`
+                },
+                error: {
+                    circle: 'bg-red-50 text-red-600 ring-8 ring-red-50/60',
+                    badge: 'bg-red-100 text-red-800',
+                    btn: 'bg-stone-900 hover:bg-stone-800 text-white',
+                    svg: `<svg class="w-8 h-8" fill="none" stroke="currentColor" stroke-width="2.6" viewBox="0 0 24 24"><path class="sweet-icon-path" stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>`
+                }
+            };
+
+            const cfg = styles[type] || styles.in;
+            iconCircle.className = `w-16 h-16 rounded-full mx-auto mb-4 flex items-center justify-center ${cfg.circle}`;
+            iconCircle.innerHTML = cfg.svg;
+
+            if (badge) {
+                badgeEl.className = `inline-block px-2.5 py-0.5 rounded-full text-[11px] font-bold uppercase tracking-wider mb-2 ${cfg.badge}`;
+                badgeEl.innerText = badge;
+                badgeEl.classList.remove('hidden');
+            } else {
+                badgeEl.classList.add('hidden');
+            }
+
+            titleEl.innerText = title;
+            msgEl.innerHTML = message;
+
+            actionsEl.innerHTML = '';
+            if (cancelText) {
+                const cancelBtn = document.createElement('button');
+                cancelBtn.type = 'button';
+                cancelBtn.className = 'flex-1 py-2.5 px-4 rounded-xl text-xs font-bold text-stone-600 bg-stone-100 hover:bg-stone-200 active:scale-95 transition-all';
+                cancelBtn.innerText = cancelText;
+                cancelBtn.onclick = closeSweetPopup;
+                actionsEl.appendChild(cancelBtn);
+            }
+
+            const okBtn = document.createElement('button');
+            okBtn.type = 'button';
+            okBtn.className = `${cancelText ? 'flex-1' : 'w-full'} py-2.5 px-4 rounded-xl text-xs font-bold active:scale-95 transition-all shadow-xs ${cfg.btn}`;
+            okBtn.innerText = confirmText;
+            okBtn.onclick = () => {
+                closeSweetPopup();
+                if (onConfirm) onConfirm();
+            };
+            actionsEl.appendChild(okBtn);
+
+            sweetModal.classList.add('show');
+            setTimeout(() => okBtn.focus(), 50);
+        }
+
+        function closeSweetPopup() {
+            sweetModal.classList.remove('show');
+            if (pendingReloadOnClose) {
+                pendingReloadOnClose = false;
+                window.location.reload();
+            }
+        }
+
+        sweetModal.addEventListener('click', (e) => {
+            if (e.target === sweetModal) closeSweetPopup();
+        });
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'Escape' && sweetModal.classList.contains('show')) {
+                closeSweetPopup();
+            }
+        });
+
+        // 4. Custom Autocomplete Dropdown
+        function renderDropdown(keyword) {
+            const q = keyword.trim().toLowerCase();
+            if (!q) {
+                closeDropdown();
+                return;
+            }
+            const matches = employeesMaster.filter(e => e.name.toLowerCase().includes(q)).slice(0, 6);
+            if (matches.length === 0) {
+                closeDropdown();
+                return;
+            }
+
+            activeDropdownIdx = -1;
+            dropdownEl.innerHTML = matches.map((emp, idx) => `
+                <button type="button"
+                        data-idx="${idx}"
+                        onclick="pickEmployee(${JSON.stringify(emp.name).replace(/"/g, '&quot;')}, ${JSON.stringify(emp.division).replace(/"/g, '&quot;')})"
+                        class="dropdown-item w-full text-left px-4 py-2.5 flex items-center justify-between hover:bg-stone-100 transition-colors duration-150">
+                    <span class="text-sm font-semibold text-stone-900">${emp.name}</span>
+                    <span class="text-[11px] font-semibold px-2 py-0.5 rounded bg-stone-100 text-stone-600 border border-stone-200">${emp.division}</span>
+                </button>
+            `).join('');
+            dropdownEl.classList.add('open');
+        }
+
+        function closeDropdown() {
+            dropdownEl.classList.remove('open');
+            activeDropdownIdx = -1;
+        }
+
+        function pickEmployee(name, division) {
+            nameInput.value = name;
+            toggleClearBtn(true);
+            closeDropdown();
+            const targetBtn = document.querySelector(`.div-btn[data-div="${division}"]`);
+            if (targetBtn) selectDivision(division, targetBtn);
+        }
+
+        function toggleClearBtn(show) {
+            if (show) {
+                clearNameBtn.classList.remove('opacity-0', 'pointer-events-none', 'scale-90');
+                clearNameBtn.classList.add('opacity-100', 'scale-100');
+            } else {
+                clearNameBtn.classList.add('opacity-0', 'pointer-events-none', 'scale-90');
+                clearNameBtn.classList.remove('opacity-100', 'scale-100');
+            }
+        }
+
+        function clearNameInput() {
+            nameInput.value = '';
+            toggleClearBtn(false);
+            closeDropdown();
+            nameInput.focus();
+        }
+
+        nameInput.addEventListener('input', () => {
+            const val = nameInput.value;
+            toggleClearBtn(val.trim().length > 0);
+            renderDropdown(val);
+
+            const exact = employeesMaster.find(e => e.name.toLowerCase() === val.trim().toLowerCase());
+            if (exact) {
+                const targetBtn = document.querySelector(`.div-btn[data-div="${exact.division}"]`);
+                if (targetBtn) selectDivision(exact.division, targetBtn);
+            }
+        });
+
+        nameInput.addEventListener('keydown', (e) => {
+            const items = dropdownEl.querySelectorAll('.dropdown-item');
+            if (!dropdownEl.classList.contains('open') || items.length === 0) return;
+
+            if (e.key === 'ArrowDown') {
+                e.preventDefault();
+                activeDropdownIdx = (activeDropdownIdx + 1) % items.length;
+                highlightDropdownItem(items);
+            } else if (e.key === 'ArrowUp') {
+                e.preventDefault();
+                activeDropdownIdx = (activeDropdownIdx - 1 + items.length) % items.length;
+                highlightDropdownItem(items);
+            } else if (e.key === 'Enter' && activeDropdownIdx >= 0) {
+                e.preventDefault();
+                items[activeDropdownIdx].click();
+            } else if (e.key === 'Escape') {
+                closeDropdown();
+            }
+        });
+
+        function highlightDropdownItem(items) {
+            items.forEach((el, i) => {
+                el.classList.toggle('bg-stone-100', i === activeDropdownIdx);
+            });
+        }
+
+        document.addEventListener('click', (e) => {
+            if (!document.getElementById('nameFieldWrapper').contains(e.target)) {
+                closeDropdown();
+            }
+        });
+
+        // 5. Pilih Divisi dengan Animasi Pop
+        function selectDivision(divName, btnEl) {
+            divInput.value = divName;
+            selectedDivLabel.innerText = `Terpilih: ${divName}`;
+            selectedDivLabel.classList.remove('opacity-0');
+            selectedDivLabel.classList.add('opacity-100');
+
+            document.querySelectorAll('.div-btn').forEach(btn => {
+                btn.classList.remove('bg-stone-900', 'hover:bg-stone-800', 'text-white', 'border-stone-900', 'animate-pop');
+                btn.classList.add('bg-stone-50', 'hover:bg-stone-100', 'text-stone-700', 'border-stone-200');
+                const dot = btn.querySelector('.check-dot');
+                dot.classList.remove('bg-emerald-400', 'scale-100');
+                dot.classList.add('bg-transparent', 'scale-50');
+            });
+
+            if (btnEl) {
+                btnEl.classList.remove('bg-stone-50', 'hover:bg-stone-100', 'text-stone-700', 'border-stone-200');
+                btnEl.classList.add('bg-stone-900', 'hover:bg-stone-800', 'text-white', 'border-stone-900');
+                void btnEl.offsetWidth;
+                btnEl.classList.add('animate-pop');
+
+                const dot = btnEl.querySelector('.check-dot');
+                dot.classList.remove('bg-transparent', 'scale-50');
+                dot.classList.add('bg-emerald-400', 'scale-100');
+            }
+        }
+
+        function triggerShake(elementId) {
+            const el = document.getElementById(elementId);
+            if (!el) return;
+            el.classList.remove('animate-shake');
+            void el.offsetWidth;
+            el.classList.add('animate-shake');
+        }
+
+        // 6. Konfirmasi Sweet Pop-up sebelum Catat Masuk
+        function confirmReturn(name, division, breakOutTime, btnEl) {
+            openSweetPopup({
+                type: 'confirm',
+                badge: division,
+                title: `Catat Masuk ${name}?`,
+                message: `Karyawan tercatat keluar pukul <strong>${breakOutTime}</strong>. Pastikan karyawan sudah berada di pos security.`,
+                confirmText: 'Ya, Catat Masuk',
+                cancelText: 'Batal',
+                onConfirm: () => submitBreak(name, division, btnEl, true)
+            });
+        }
+
+        // 7. Submit Data + Sweet Pop-up Sukses / Error (Manual Close)
+        async function submitBreak(name, division, triggerBtn = null, isQuickReturn = false) {
+            const submitBtn = document.getElementById('submitBtn');
+            const submitIcon = document.getElementById('submitIcon');
+            const submitSpinner = document.getElementById('submitSpinner');
+            const submitText = document.getElementById('submitText');
+
+            if (isQuickReturn && triggerBtn) {
+                triggerBtn.disabled = true;
+                triggerBtn.querySelector('.btn-check').classList.add('hidden');
+                triggerBtn.querySelector('.btn-spin').classList.remove('hidden');
+                triggerBtn.querySelector('.btn-label').innerText = 'Memproses...';
+            } else {
+                submitBtn.disabled = true;
+                submitIcon.classList.add('hidden');
+                submitSpinner.classList.remove('hidden');
+                submitText.innerText = 'Menyimpan Catatan...';
+            }
+
+            try {
+                const res = await fetch('/api/scan', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ name: name, division: division, security_post: 'Pos Utama' })
+                });
+                const data = await res.json();
+
+                if (!res.ok) {
+                    resetButtonState(triggerBtn, isQuickReturn);
+                    openSweetPopup({
+                        type: 'error',
+                        badge: 'Gagal Mencatat',
+                        title: 'Tidak Dapat Diproses',
+                        message: data.message,
+                        confirmText: 'Tutup'
+                    });
+                } else {
+                    if (isQuickReturn && triggerBtn) {
+                        const card = triggerBtn.closest('.active-card');
+                        if (card) card.classList.add('animate-card-exit');
+                    }
+
+                    const isOut = data.type === 'OUT';
+                    openSweetPopup({
+                        type: isOut ? 'out' : 'in',
+                        badge: data.division,
+                        title: data.name,
+                        message: data.message,
+                        confirmText: 'Selesai',
+                        reloadOnClose: true
+                    });
+                }
+            } catch (err) {
+                resetButtonState(triggerBtn, isQuickReturn);
+                openSweetPopup({
+                    type: 'error',
+                    badge: 'Gangguan Jaringan',
+                    title: 'Koneksi Terputus',
+                    message: 'Periksa jaringan Wi-Fi/LAN atau pastikan server Flask sedang berjalan.',
+                    confirmText: 'Coba Lagi'
+                });
+            }
+        }
+
+        function resetButtonState(triggerBtn, isQuickReturn) {
+            if (isQuickReturn && triggerBtn) {
+                triggerBtn.disabled = false;
+                triggerBtn.querySelector('.btn-check').classList.remove('hidden');
+                triggerBtn.querySelector('.btn-spin').classList.add('hidden');
+                triggerBtn.querySelector('.btn-label').innerText = 'Catat Masuk';
+            } else {
+                const submitBtn = document.getElementById('submitBtn');
+                submitBtn.disabled = false;
+                document.getElementById('submitIcon').classList.remove('hidden');
+                document.getElementById('submitSpinner').classList.add('hidden');
+                document.getElementById('submitText').innerText = 'Catat Jam Keluar Istirahat';
+            }
+        }
+
+        form.addEventListener('submit', (e) => {
+            e.preventDefault();
+            const name = nameInput.value.trim();
+            const division = divInput.value;
+
+            if (!name) {
+                triggerShake('nameFieldWrapper');
+                openSweetPopup({
+                    type: 'error',
+                    badge: 'Data Belum Lengkap',
+                    title: 'Nama Karyawan Kosong',
+                    message: 'Silakan ketik atau pilih nama karyawan terlebih dahulu.',
+                    confirmText: 'Isi Nama',
+                    onConfirm: () => nameInput.focus()
+                });
+                return;
+            }
+            if (!division) {
+                triggerShake('divisionFieldWrapper');
+                openSweetPopup({
+                    type: 'error',
+                    badge: 'Data Belum Lengkap',
+                    title: 'Divisi Belum Dipilih',
+                    message: 'Silakan tekan salah satu tombol divisi yang tersedia.',
+                    confirmText: 'Pilih Divisi'
+                });
+                return;
+            }
+
+            submitBreak(name, division, document.getElementById('submitBtn'), false);
+        });
+
+        function filterActiveList() {
+            const keyword = document.getElementById('searchActive').value.toLowerCase();
+            document.querySelectorAll('.active-card').forEach(card => {
+                const text = card.getAttribute('data-search');
+                if (text.includes(keyword)) {
+                    card.classList.remove('hidden');
+                } else {
+                    card.classList.add('hidden');
+                }
+            });
+        }
+    </script>
+</body>
+</html>

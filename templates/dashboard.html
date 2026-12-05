@@ -1,0 +1,798 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Dashboard Monitoring Istirahat</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link rel="icon" type="image/png" href="{{ url_for('static', filename='assets/logo-indogrosir.png') }}">
+    <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['"Plus Jakarta Sans"', 'sans-serif'],
+                        mono: ['"JetBrains Mono"', 'monospace'],
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        /* Custom Keyframes & Transitions (Tanpa bawaan browser) */
+        @keyframes panelEnter {
+            from { opacity: 0; transform: translateY(12px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        @keyframes cardPop {
+            0% { transform: scale(1); }
+            45% { transform: scale(0.95); }
+            80% { transform: scale(1.02); }
+            100% { transform: scale(1); }
+        }
+        @keyframes shakeError {
+            0%, 100% { transform: translateX(0); }
+            20%, 60% { transform: translateX(-6px); }
+            40%, 80% { transform: translateX(6px); }
+        }
+        @keyframes pulseRing {
+            0% { transform: scale(0.95); opacity: 0.7; }
+            70% { transform: scale(1.8); opacity: 0; }
+            100% { transform: scale(1.8); opacity: 0; }
+        }
+        @keyframes iconDraw {
+            from { stroke-dashoffset: 40; }
+            to { stroke-dashoffset: 0; }
+        }
+
+        .animate-panel {
+            animation: panelEnter 0.45s cubic-bezier(0.16, 1, 0.3, 1) both;
+        }
+        .animate-panel-delay {
+            animation: panelEnter 0.45s cubic-bezier(0.16, 1, 0.3, 1) 0.08s both;
+        }
+        .animate-pop {
+            animation: cardPop 0.32s cubic-bezier(0.34, 1.56, 0.64, 1);
+        }
+        .animate-shake {
+            animation: shakeError 0.38s cubic-bezier(0.36, 0.07, 0.19, 0.97);
+        }
+        .status-ping-blue::before {
+            content: '';
+            position: absolute;
+            inset: 0;
+            border-radius: 9999px;
+            background-color: #2563eb;
+            animation: pulseRing 2s cubic-bezier(0.24, 0, 0.38, 1) infinite;
+        }
+
+        /* Custom Dropdown Menu Transition */
+        .custom-dropdown {
+            opacity: 0;
+            transform: translateY(-6px) scale(0.98);
+            pointer-events: none;
+            transition: opacity 0.2s cubic-bezier(0.16, 1, 0.3, 1), transform 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+        }
+        .custom-dropdown.open {
+            opacity: 1;
+            transform: translateY(0) scale(1);
+            pointer-events: auto;
+        }
+
+        /* Modal & Sweet Pop-up Backdrop Transitions */
+        .modal-backdrop {
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 0.22s ease;
+        }
+        .modal-backdrop.show {
+            opacity: 1;
+            pointer-events: auto;
+        }
+        .modal-card {
+            opacity: 0;
+            transform: scale(0.88) translateY(14px);
+            transition: opacity 0.26s cubic-bezier(0.16, 1, 0.3, 1), transform 0.32s cubic-bezier(0.34, 1.56, 0.64, 1);
+        }
+        .modal-backdrop.show .modal-card {
+            opacity: 1;
+            transform: scale(1) translateY(0);
+        }
+        .sweet-icon-path {
+            stroke-dasharray: 40;
+            stroke-dashoffset: 40;
+        }
+        .modal-backdrop.show .sweet-icon-path {
+            animation: iconDraw 0.45s cubic-bezier(0.65, 0, 0.45, 1) 0.12s forwards;
+        }
+    </style>
+</head>
+<body class="bg-stone-100 text-stone-900 min-h-screen antialiased selection:bg-emerald-600 selection:text-white">
+
+    <!-- Top Navigation -->
+    <header class="bg-white/90 backdrop-blur-md border-b border-stone-200 sticky top-0 z-30">
+            <div class="max-w-7xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-4">
+                <div class="flex items-center gap-3">
+                    <a href="/"
+                    class="group inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold text-stone-700 bg-stone-100 hover:bg-stone-200 active:scale-95 border border-stone-200 transition-all duration-200">
+                        <svg class="w-3.5 h-3.5 transition-transform duration-200 group-hover:-translate-x-0.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M10.5 19.5L3 12m0 0l7.5-7.5M3 12h18"/></svg>
+                        <span>CATAT JAM ISTIRAHAT</span>
+                    </a>
+                    <div class="h-5 w-px bg-stone-200 hidden sm:block"></div>
+                    
+                    <!-- LOGO INDOGROSIR -->
+                    <img src="{{ url_for('static', filename='assets/logo-indogrosir.png') }}"
+                        alt="Logo Indogrosir"
+                        class="h-9 w-auto object-contain hidden sm:block">
+
+                    <div>
+                        <h1 class="font-bold text-base sm:text-lg text-stone-900 leading-none">Laporan Istirahat Karyawan</h1>
+                        <p class="text-[11px] text-stone-500 mt-0.5 hidden sm:block">Monitoring keluar-masuk dan rekap durasi per divisi</p>
+                    </div>
+                </div>
+
+            <div class="flex items-center gap-2.5">
+                <button type="button" onclick="openAddModal()"
+                        class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-semibold text-stone-700 bg-white hover:bg-stone-50 active:scale-95 border border-stone-300 transition-all duration-200">
+                    <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15"/></svg>
+                    <span class="hidden sm:inline">Tambah Karyawan</span>
+                </button>
+                <button type="button" onclick="confirmExportExcel()"
+                        class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-semibold text-white bg-emerald-600 hover:bg-emerald-700 active:scale-95 transition-all duration-200 shadow-2xs">
+                    <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5M16.5 12L12 16.5m0 0L7.5 12m4.5 4.5V3"/></svg>
+                    <span>Unduh Excel</span>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <main class="max-w-7xl mx-auto px-4 sm:px-6 py-6 sm:py-8">
+
+        <!-- Status Per 7 Divisi (Klik kartu untuk filter langsung) -->
+        <div class="mb-6 animate-panel">
+            <div class="flex items-center justify-between mb-2.5">
+                <span class="text-xs font-semibold text-stone-500 uppercase tracking-wider">Status Sedang Istirahat per Divisi</span>
+                {% if selected_division %}
+                <a href="/dashboard?date={{ filter_date }}"
+                   class="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-blue-50 text-xs font-semibold text-blue-700 hover:bg-blue-100 active:scale-95 transition-all">
+                    <span>Reset Filter ({{ selected_division }})</span>
+                    <span>×</span>
+                </a>
+                {% endif %}
+            </div>
+
+            <div class="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-3">
+                {% for div in divisions %}
+                {% set count = active_out_counts[div] %}
+                {% set is_selected = (selected_division == div) %}
+                <a href="/dashboard?date={{ filter_date }}&division={{ '' if is_selected else div }}"
+                   data-index="{{ loop.index0 }}"
+                   class="div-stat-card p-4 rounded-xl border transition-all duration-200 hover:-translate-y-0.5 active:scale-95 block {{ 'bg-stone-900 text-white border-stone-900 shadow-sm' if is_selected else 'bg-white text-stone-900 border-stone-200 hover:border-stone-400 hover:shadow-xs' }}">
+                    <div class="flex items-center justify-between gap-1">
+                        <span class="text-xs font-semibold truncate {{ 'text-stone-300' if is_selected else 'text-stone-500' }}">
+                            {{ div }}
+                        </span>
+                        {% if count > 0 %}
+                        <span class="relative w-2 h-2 rounded-full {{ 'bg-emerald-400' if is_selected else 'bg-blue-600 status-ping-blue' }}"></span>
+                        {% endif %}
+                    </div>
+                    <div class="mt-2 flex items-baseline gap-1.5">
+                        <span class="font-mono text-2xl font-bold {{ 'text-white' if is_selected else ('text-blue-600' if count > 0 else 'text-stone-900') }}">
+                            {{ count }}
+                        </span>
+                        <span class="text-xs text-stone-400">di luar</span>
+                    </div>
+                </a>
+                {% endfor %}
+            </div>
+        </div>
+
+        <!-- Panel Filter & Tabel Utama -->
+        <div class="animate-panel-delay bg-white border border-stone-200 rounded-2xl shadow-xs overflow-hidden">
+            <!-- Toolbar Filter -->
+            <div class="p-4 sm:p-5 border-b border-stone-200 flex flex-wrap items-end justify-between gap-4 bg-stone-50/50">
+                <form id="filterForm" method="GET" action="/dashboard" class="flex flex-wrap items-end gap-3">
+                <!-- Custom Date Picker (Pengganti <input type="date"> bawaan browser) -->
+                <div id="datePickerWrapper" class="relative min-w-[210px]">
+                    <label class="block text-[11px] font-semibold text-stone-600 uppercase mb-1">Tanggal Laporan</label>
+                    <input type="hidden" name="date" id="filterDateInput" value="{{ filter_date }}">
+
+                    <button type="button" onclick="toggleDatePicker()"
+                            class="w-full bg-white border border-stone-300 hover:border-stone-400 rounded-xl px-3.5 py-2 text-xs font-semibold text-stone-800 flex items-center justify-between gap-2.5 focus:outline-none focus:ring-2 focus:ring-stone-900/10 focus:border-stone-900 transition-all">
+                        <span class="flex items-center gap-2">
+                            <svg class="w-4 h-4 text-stone-500" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M6.75 3v2.25M17.25 3v2.25M3 18.75V7.5a2.25 2.25 0 012.25-2.25h13.5A2.25 2.25 0 0121 7.5v11.25m-18 0A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75m-18 0v-7.5A2.25 2.25 0 015.25 9h13.5A2.25 2.25 0 0121 11.25v7.5"/>
+                            </svg>
+                            <span id="dateDisplayLabel">{{ filter_date }}</span>
+                        </span>
+                        <svg id="dateChevron" class="w-3.5 h-3.5 text-stone-400 transition-transform duration-200" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M19.5 8.25l-7.5 7.5-7.5-7.5"/>
+                        </svg>
+                    </button>
+
+                    <!-- Pop-up Kalender Kustom -->
+                    <div id="customCalendarMenu"
+                        class="custom-dropdown absolute left-0 mt-1.5 w-72 bg-white border border-stone-200 rounded-2xl shadow-xl p-4 z-40">
+                        <!-- Navigasi Bulan & Tahun -->
+                        <div class="flex items-center justify-between mb-3">
+                            <button type="button" onclick="changeCalMonth(-1)"
+                                    class="p-1.5 rounded-lg text-stone-600 hover:bg-stone-100 active:scale-90 transition-all">
+                                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15.75 19.5L8.25 12l7.5-7.5"/></svg>
+                            </button>
+                            <span id="calMonthYear" class="text-xs font-bold text-stone-900"></span>
+                            <button type="button" onclick="changeCalMonth(1)"
+                                    class="p-1.5 rounded-lg text-stone-600 hover:bg-stone-100 active:scale-90 transition-all">
+                                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M8.25 4.5l7.5 7.5-7.5 7.5"/></svg>
+                            </button>
+                        </div>
+
+                        <!-- Nama Hari (Indonesia) -->
+                        <div class="grid grid-cols-7 text-center text-[10px] font-bold uppercase text-stone-400 mb-1.5">
+                            <span>Min</span><span>Sen</span><span>Sel</span><span>Rab</span><span>Kam</span><span>Jum</span><span>Sab</span>
+                        </div>
+
+                        <!-- Grid Tanggal -->
+                        <div id="calDaysGrid" class="grid grid-cols-7 gap-1 text-center text-xs"></div>
+
+                        <!-- Pintasan Cepat -->
+                        <div class="mt-3 pt-2.5 border-t border-stone-100 flex items-center justify-between gap-2">
+                            <button type="button" onclick="selectQuickDate(-1)"
+                                    class="flex-1 py-1.5 rounded-lg text-[11px] font-semibold text-stone-600 bg-stone-100 hover:bg-stone-200 active:scale-95 transition-all">
+                                Kemarin
+                            </button>
+                            <button type="button" onclick="selectQuickDate(0)"
+                                    class="flex-1 py-1.5 rounded-lg text-[11px] font-bold text-emerald-700 bg-emerald-50 hover:bg-emerald-100 active:scale-95 transition-all">
+                                Hari Ini
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                    <!-- Custom Dropdown Divisi (Pengganti <select> bawaan browser) -->
+                    <div id="filterDivWrapper" class="relative min-w-[180px]">
+                        <label class="block text-[11px] font-semibold text-stone-600 uppercase mb-1">Divisi</label>
+                        <input type="hidden" name="division" id="filterDivInput" value="{{ selected_division }}">
+                        <button type="button" onclick="toggleFilterDropdown()"
+                                class="w-full bg-white border border-stone-300 hover:border-stone-400 rounded-xl px-3.5 py-2 text-xs font-medium text-stone-800 flex items-center justify-between gap-2 focus:outline-none focus:ring-2 focus:ring-stone-900/10 focus:border-stone-900 transition-all">
+                            <span id="filterDivLabel">{{ selected_division if selected_division else 'Semua Divisi' }}</span>
+                            <svg id="filterDivChevron" class="w-3.5 h-3.5 text-stone-400 transition-transform duration-200" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19.5 8.25l-7.5 7.5-7.5-7.5"/></svg>
+                        </button>
+
+                        <div id="filterDivMenu"
+                             class="custom-dropdown absolute left-0 right-0 mt-1.5 bg-white border border-stone-200 rounded-xl shadow-lg py-1 z-40 divide-y divide-stone-100">
+                            <button type="button" onclick="applyDivisionFilter('')"
+                                    class="w-full text-left px-3.5 py-2 text-xs font-semibold hover:bg-stone-100 transition-colors {{ 'text-stone-900 bg-stone-50' if not selected_division else 'text-stone-600' }}">
+                                Semua Divisi
+                            </button>
+                            {% for div in divisions %}
+                            <button type="button" onclick="applyDivisionFilter('{{ div }}')"
+                                    class="w-full text-left px-3.5 py-2 text-xs font-medium hover:bg-stone-100 transition-colors flex items-center justify-between {{ 'text-stone-900 font-bold bg-stone-50' if selected_division == div else 'text-stone-700' }}">
+                                <span>{{ div }}</span>
+                                {% if selected_division == div %}
+                                <span class="w-1.5 h-1.5 rounded-full bg-emerald-600"></span>
+                                {% endif %}
+                            </button>
+                            {% endfor %}
+                        </div>
+                    </div>
+                </form>
+
+                <!-- Pencarian Nama dalam Tabel -->
+                <div class="w-full sm:w-64 relative">
+                    <label class="block text-[11px] font-semibold text-stone-600 uppercase mb-1">Cari Nama</label>
+                    <div class="relative">
+                        <input type="text" id="tableSearch" onkeyup="filterTable()" placeholder="Ketik nama karyawan..."
+                               class="w-full bg-white border border-stone-300 hover:border-stone-400 rounded-xl pl-8 pr-3 py-2 text-xs text-stone-800 focus:outline-none focus:ring-2 focus:ring-stone-900/10 focus:border-stone-900 transition-all">
+                        <svg class="w-3.5 h-3.5 text-stone-400 absolute left-2.5 top-1/2 -translate-y-1/2" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-5.197-5.197m0 0A7.5 7.5 0 105.196 5.196a7.5 7.5 0 0010.607 10.607z"/></svg>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Tabel Data -->
+            <div class="overflow-x-auto">
+                <table class="w-full text-left border-collapse text-sm" id="logsTable">
+                    <thead>
+                        <tr class="border-b border-stone-200 bg-stone-50 text-[11px] font-bold uppercase tracking-wider text-stone-500">
+                            <th class="py-3.5 px-4 w-12">No</th>
+                            <th class="py-3.5 px-4">Nama Karyawan</th>
+                            <th class="py-3.5 px-4">Divisi</th>
+                            <th class="py-3.5 px-4">Jam Keluar</th>
+                            <th class="py-3.5 px-4">Jam Masuk</th>
+                            <th class="py-3.5 px-4">Durasi</th>
+                            <th class="py-3.5 px-4">Status</th>
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y divide-stone-100">
+                        {% for log in logs %}
+                        <tr class="log-row hover:bg-stone-50/90 transition-colors duration-150"
+                            data-index="{{ loop.index0 }}"
+                            data-name="{{ log.employee.name|lower }}">
+                            <td class="py-3.5 px-4 text-xs font-mono text-stone-400">{{ loop.index }}</td>
+                            <td class="py-3.5 px-4 font-semibold text-stone-900">{{ log.employee.name }}</td>
+                            <td class="py-3.5 px-4">
+                                <span class="px-2.5 py-1 rounded-md text-xs font-medium bg-stone-100 text-stone-700">
+                                    {{ log.employee.division }}
+                                </span>
+                            </td>
+                            <td class="py-3.5 px-4 font-mono text-xs text-stone-700">
+                                {{ log.break_out.strftime('%H:%M:%S') if log.break_out else '-' }}
+                            </td>
+                            <td class="py-3.5 px-4 font-mono text-xs text-stone-700">
+                                {{ log.break_in.strftime('%H:%M:%S') if log.break_in else '-' }}
+                            </td>
+                            <td class="py-3.5 px-4 font-mono text-xs font-semibold text-stone-800">
+                                {{ (log.duration_minutes ~ ' menit') if log.duration_minutes is not none else '-' }}
+                            </td>
+                            <td class="py-3.5 px-4">
+                                {% if log.status == 'OUT' %}
+                                    <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-blue-50 text-blue-700 border border-blue-200">
+                                        <span class="relative w-1.5 h-1.5 rounded-full bg-blue-600 status-ping-blue"></span> Sedang Istirahat
+                                    </span>
+                                {% elif log.status == 'OVERTIME' %}
+                                    <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-red-50 text-red-700 border border-red-200">
+                                        <span class="w-1.5 h-1.5 rounded-full bg-red-600"></span> Terlambat (&gt;60m)
+                                    </span>
+                                {% else %}
+                                    <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">
+                                        <span class="w-1.5 h-1.5 rounded-full bg-emerald-600"></span> Selesai
+                                    </span>
+                                {% endif %}
+                            </td>
+                        </tr>
+                        {% else %}
+                        <tr>
+                            <td colspan="7" class="py-12 px-4 text-center text-stone-400 text-sm">
+                                Belum ada catatan istirahat pada tanggal <strong class="text-stone-600">{{ filter_date }}</strong>.
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </main>
+
+    <!-- MODAL TAMBAH MASTER KARYAWAN (Dengan Animasi & Tombol Divisi Kustom) -->
+    <div id="addEmployeeModal" class="modal-backdrop fixed inset-0 z-40 bg-stone-950/45 backdrop-blur-xs flex items-center justify-center p-4">
+        <div class="modal-card bg-white border border-stone-200 rounded-3xl max-w-md w-full p-6 shadow-2xl">
+            <div class="flex items-center justify-between mb-4">
+                <div>
+                    <span class="text-[11px] font-bold uppercase tracking-wider text-emerald-700">Master Data</span>
+                    <h3 class="text-base font-bold text-stone-900 mt-0.5">Tambah Karyawan Baru</h3>
+                    <p class="text-xs text-stone-500 mt-0.5">Nama akan muncul otomatis di saran ketik pos security.</p>
+                </div>
+                <button type="button" onclick="closeAddModal()" class="text-stone-400 hover:text-stone-800 hover:bg-stone-100 p-1.5 rounded-xl transition-all active:scale-90">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+                </button>
+            </div>
+
+            <form id="addEmployeeForm" novalidate class="space-y-4">
+                <div id="modalNameWrapper">
+                    <label class="block text-xs font-semibold text-stone-700 mb-1.5">Nama Lengkap</label>
+                    <input type="text" id="newEmpName" autocomplete="off" placeholder="Contoh: Siti Aminah"
+                           class="w-full px-3.5 py-2.5 text-sm font-medium bg-stone-50 border border-stone-300 rounded-xl focus:bg-white focus:outline-none focus:ring-2 focus:ring-stone-900 focus:border-stone-900 transition-all">
+                </div>
+
+                <div id="modalDivWrapper">
+                    <div class="flex items-center justify-between mb-1.5">
+                        <label class="block text-xs font-semibold text-stone-700">Pilih Divisi</label>
+                        <span id="modalSelectedDivLabel" class="text-xs font-semibold text-emerald-700 opacity-0 transition-opacity duration-200"></span>
+                    </div>
+                    <input type="hidden" id="newEmpDivision">
+                    <div class="grid grid-cols-2 gap-2">
+                        {% for div in divisions %}
+                        <button type="button"
+                                onclick="selectModalDivision('{{ div }}', this)"
+                                data-div="{{ div }}"
+                                class="modal-div-btn text-left px-3 py-2 rounded-xl border border-stone-200 bg-stone-50 hover:bg-stone-100 active:scale-95 text-xs font-semibold text-stone-700 transition-all duration-200 flex items-center justify-between">
+                            <span>{{ div }}</span>
+                            <span class="check-dot w-2 h-2 rounded-full bg-transparent transition-all duration-200 scale-50"></span>
+                        </button>
+                        {% endfor %}
+                    </div>
+                </div>
+
+                <div class="flex justify-end gap-2 pt-3 border-t border-stone-100">
+                    <button type="button" onclick="closeAddModal()"
+                            class="px-4 py-2.5 text-xs font-semibold text-stone-600 bg-stone-100 hover:bg-stone-200 active:scale-95 rounded-xl transition-all">
+                        Batal
+                    </button>
+                    <button type="submit" id="saveEmpBtn"
+                            class="px-5 py-2.5 text-xs font-bold text-white bg-stone-900 hover:bg-stone-800 active:scale-95 rounded-xl transition-all inline-flex items-center gap-2 shadow-xs">
+                        <svg id="saveEmpSpinner" class="hidden w-3.5 h-3.5 animate-spin" fill="none" viewBox="0 0 24 24">
+                            <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+                            <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v4a4 4 0 00-4 4H4z"></path>
+                        </svg>
+                        <span id="saveEmpText">Simpan Karyawan</span>
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- SWEET POP-UP MODAL (Sama seperti track.html, Manual Close) -->
+    <div id="sweetModal" class="modal-backdrop fixed inset-0 z-50 bg-stone-950/45 backdrop-blur-xs flex items-center justify-center p-4">
+        <div class="modal-card bg-white border border-stone-200 rounded-3xl max-w-sm w-full p-6 sm:p-7 text-center shadow-2xl">
+            <div id="sweetIconCircle" class="w-16 h-16 rounded-full mx-auto mb-4 flex items-center justify-center"></div>
+
+            <span id="sweetBadge" class="inline-block px-2.5 py-0.5 rounded-full text-[11px] font-bold uppercase tracking-wider mb-2"></span>
+            <h3 id="sweetTitle" class="text-lg font-bold text-stone-900 leading-snug"></h3>
+            <p id="sweetMessage" class="text-xs sm:text-sm text-stone-500 mt-1.5 leading-relaxed"></p>
+
+            <div id="sweetActions" class="mt-6 flex items-center justify-center gap-2.5"></div>
+        </div>
+    </div>
+
+    <script>
+        const addModal = document.getElementById('addEmployeeModal');
+        const sweetModal = document.getElementById('sweetModal');
+        const filterDivMenu = document.getElementById('filterDivMenu');
+        const filterDivChevron = document.getElementById('filterDivChevron');
+        let pendingReloadOnClose = false;
+
+        // 1. Staggered Entrance untuk Kartu Divisi & Baris Tabel
+        document.querySelectorAll('.div-stat-card').forEach(card => {
+            const idx = parseInt(card.getAttribute('data-index') || '0', 10);
+            card.style.animation = `panelEnter 0.38s cubic-bezier(0.16, 1, 0.3, 1) ${idx * 0.04}s both`;
+        });
+        document.querySelectorAll('.log-row').forEach(row => {
+            const idx = parseInt(row.getAttribute('data-index') || '0', 10);
+            row.style.animation = `panelEnter 0.32s cubic-bezier(0.16, 1, 0.3, 1) ${Math.min(idx * 0.025, 0.4)}s both`;
+        });
+
+        // 2. Custom Dropdown Filter Divisi
+        function toggleFilterDropdown() {
+            const isOpen = filterDivMenu.classList.toggle('open');
+            filterDivChevron.classList.toggle('rotate-180', isOpen);
+        }
+
+        function applyDivisionFilter(divValue) {
+            document.getElementById('filterDivInput').value = divValue;
+            document.getElementById('filterForm').submit();
+        }
+
+        document.addEventListener('click', (e) => {
+            if (!document.getElementById('filterDivWrapper').contains(e.target)) {
+                filterDivMenu.classList.remove('open');
+                filterDivChevron.classList.remove('rotate-180');
+            }
+        });
+
+        // 3. Sweet Pop-up Engine (Manual Close oleh User)
+        function openSweetPopup({ type = 'success', badge = '', title = '', message = '', confirmText = 'Oke, Mengerti', cancelText = null, onConfirm = null, reloadOnClose = false }) {
+            pendingReloadOnClose = reloadOnClose;
+            const iconCircle = document.getElementById('sweetIconCircle');
+            const badgeEl = document.getElementById('sweetBadge');
+            const titleEl = document.getElementById('sweetTitle');
+            const msgEl = document.getElementById('sweetMessage');
+            const actionsEl = document.getElementById('sweetActions');
+
+            const styles = {
+                success: {
+                    circle: 'bg-emerald-50 text-emerald-600 ring-8 ring-emerald-50/60',
+                    badge: 'bg-emerald-100 text-emerald-800',
+                    btn: 'bg-emerald-600 hover:bg-emerald-700 text-white',
+                    svg: `<svg class="w-8 h-8" fill="none" stroke="currentColor" stroke-width="2.8" viewBox="0 0 24 24"><path class="sweet-icon-path" stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg>`
+                },
+                info: {
+                    circle: 'bg-blue-50 text-blue-600 ring-8 ring-blue-50/60',
+                    badge: 'bg-blue-100 text-blue-800',
+                    btn: 'bg-blue-600 hover:bg-blue-700 text-white',
+                    svg: `<svg class="w-8 h-8" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path class="sweet-icon-path" stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5M12 3v13.5m0 0l-4.5-4.5M12 16.5l4.5-4.5"/></svg>`
+                },
+                error: {
+                    circle: 'bg-red-50 text-red-600 ring-8 ring-red-50/60',
+                    badge: 'bg-red-100 text-red-800',
+                    btn: 'bg-stone-900 hover:bg-stone-800 text-white',
+                    svg: `<svg class="w-8 h-8" fill="none" stroke="currentColor" stroke-width="2.6" viewBox="0 0 24 24"><path class="sweet-icon-path" stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>`
+                }
+            };
+
+            const cfg = styles[type] || styles.success;
+            iconCircle.className = `w-16 h-16 rounded-full mx-auto mb-4 flex items-center justify-center ${cfg.circle}`;
+            iconCircle.innerHTML = cfg.svg;
+
+            if (badge) {
+                badgeEl.className = `inline-block px-2.5 py-0.5 rounded-full text-[11px] font-bold uppercase tracking-wider mb-2 ${cfg.badge}`;
+                badgeEl.innerText = badge;
+                badgeEl.classList.remove('hidden');
+            } else {
+                badgeEl.classList.add('hidden');
+            }
+
+            titleEl.innerText = title;
+            msgEl.innerHTML = message;
+
+            actionsEl.innerHTML = '';
+            if (cancelText) {
+                const cancelBtn = document.createElement('button');
+                cancelBtn.type = 'button';
+                cancelBtn.className = 'flex-1 py-2.5 px-4 rounded-xl text-xs font-bold text-stone-600 bg-stone-100 hover:bg-stone-200 active:scale-95 transition-all';
+                cancelBtn.innerText = cancelText;
+                cancelBtn.onclick = closeSweetPopup;
+                actionsEl.appendChild(cancelBtn);
+            }
+
+            const okBtn = document.createElement('button');
+            okBtn.type = 'button';
+            okBtn.className = `${cancelText ? 'flex-1' : 'w-full'} py-2.5 px-4 rounded-xl text-xs font-bold active:scale-95 transition-all shadow-xs ${cfg.btn}`;
+            okBtn.innerText = confirmText;
+            okBtn.onclick = () => {
+                closeSweetPopup();
+                if (onConfirm) onConfirm();
+            };
+            actionsEl.appendChild(okBtn);
+
+            sweetModal.classList.add('show');
+            setTimeout(() => okBtn.focus(), 50);
+        }
+
+        function closeSweetPopup() {
+            sweetModal.classList.remove('show');
+            if (pendingReloadOnClose) {
+                pendingReloadOnClose = false;
+                window.location.reload();
+            }
+        }
+
+        // 4. Modal Tambah Karyawan & Submit via Fetch + Sweet Pop-up
+        function openAddModal() {
+            document.getElementById('newEmpName').value = '';
+            document.getElementById('newEmpDivision').value = '';
+            document.getElementById('modalSelectedDivLabel').classList.add('opacity-0');
+            document.querySelectorAll('.modal-div-btn').forEach(btn => {
+                btn.classList.remove('bg-stone-900', 'hover:bg-stone-800', 'text-white', 'border-stone-900', 'animate-pop');
+                btn.classList.add('bg-stone-50', 'hover:bg-stone-100', 'text-stone-700', 'border-stone-200');
+                btn.querySelector('.check-dot').classList.remove('bg-emerald-400', 'scale-100');
+                btn.querySelector('.check-dot').classList.add('bg-transparent', 'scale-50');
+            });
+            addModal.classList.add('show');
+            setTimeout(() => document.getElementById('newEmpName').focus(), 80);
+        }
+
+        function closeAddModal() {
+            addModal.classList.remove('show');
+        }
+
+        function selectModalDivision(divName, btnEl) {
+            document.getElementById('newEmpDivision').value = divName;
+            const label = document.getElementById('modalSelectedDivLabel');
+            label.innerText = `Terpilih: ${divName}`;
+            label.classList.remove('opacity-0');
+            label.classList.add('opacity-100');
+
+            document.querySelectorAll('.modal-div-btn').forEach(btn => {
+                btn.classList.remove('bg-stone-900', 'hover:bg-stone-800', 'text-white', 'border-stone-900', 'animate-pop');
+                btn.classList.add('bg-stone-50', 'hover:bg-stone-100', 'text-stone-700', 'border-stone-200');
+                const dot = btn.querySelector('.check-dot');
+                dot.classList.remove('bg-emerald-400', 'scale-100');
+                dot.classList.add('bg-transparent', 'scale-50');
+            });
+
+            btnEl.classList.remove('bg-stone-50', 'hover:bg-stone-100', 'text-stone-700', 'border-stone-200');
+            btnEl.classList.add('bg-stone-900', 'hover:bg-stone-800', 'text-white', 'border-stone-900');
+            void btnEl.offsetWidth;
+            btnEl.classList.add('animate-pop');
+
+            const dot = btnEl.querySelector('.check-dot');
+            dot.classList.remove('bg-transparent', 'scale-50');
+            dot.classList.add('bg-emerald-400', 'scale-100');
+        }
+
+        function triggerShake(elementId) {
+            const el = document.getElementById(elementId);
+            if (!el) return;
+            el.classList.remove('animate-shake');
+            void el.offsetWidth;
+            el.classList.add('animate-shake');
+        }
+
+        document.getElementById('addEmployeeForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const name = document.getElementById('newEmpName').value.trim();
+            const division = document.getElementById('newEmpDivision').value;
+
+            if (!name) {
+                triggerShake('modalNameWrapper');
+                openSweetPopup({
+                    type: 'error',
+                    badge: 'Data Belum Lengkap',
+                    title: 'Nama Karyawan Kosong',
+                    message: 'Silakan isi nama lengkap karyawan terlebih dahulu.',
+                    confirmText: 'Isi Nama',
+                    onConfirm: () => document.getElementById('newEmpName').focus()
+                });
+                return;
+            }
+            if (!division) {
+                triggerShake('modalDivWrapper');
+                openSweetPopup({
+                    type: 'error',
+                    badge: 'Data Belum Lengkap',
+                    title: 'Divisi Belum Dipilih',
+                    message: 'Silakan pilih salah satu divisi karyawan.',
+                    confirmText: 'Pilih Divisi'
+                });
+                return;
+            }
+
+            const saveBtn = document.getElementById('saveEmpBtn');
+            const spinner = document.getElementById('saveEmpSpinner');
+            const btnText = document.getElementById('saveEmpText');
+            saveBtn.disabled = true;
+            spinner.classList.remove('hidden');
+            btnText.innerText = 'Menyimpan...';
+
+            try {
+                const formData = new FormData();
+                formData.append('name', name);
+                formData.append('division', division);
+
+                const res = await fetch('/employees/add', {
+                    method: 'POST',
+                    body: formData
+                });
+
+                closeAddModal();
+                if (res.ok) {
+                    openSweetPopup({
+                        type: 'success',
+                        badge: division,
+                        title: 'Karyawan Ditambahkan',
+                        message: `<strong>${name}</strong> berhasil disimpan ke master data dan siap dipilih di Pos Security.`,
+                        confirmText: 'Selesai',
+                        reloadOnClose: true
+                    });
+                } else {
+                    openSweetPopup({
+                        type: 'error',
+                        badge: 'Gagal Menyimpan',
+                        title: 'Terjadi Kesalahan',
+                        message: 'Gagal menyimpan data karyawan ke database.',
+                        confirmText: 'Tutup'
+                    });
+                }
+            } catch (err) {
+                closeAddModal();
+                openSweetPopup({
+                    type: 'error',
+                    badge: 'Gangguan Jaringan',
+                    title: 'Koneksi Terputus',
+                    message: 'Periksa koneksi jaringan atau server Flask.',
+                    confirmText: 'Tutup'
+                });
+            } finally {
+                saveBtn.disabled = false;
+                spinner.classList.add('hidden');
+                btnText.innerText = 'Simpan Karyawan';
+            }
+        });
+
+        // 5. Konfirmasi Sweet Pop-up sebelum Unduh Excel
+        function confirmExportExcel() {
+            const dateVal = document.getElementById('filterDateInput').value;
+            openSweetPopup({
+                type: 'info',
+                badge: 'Export Laporan',
+                title: 'Unduh Rekap Excel?',
+                message: `Laporan istirahat tanggal <strong>${dateVal}</strong> akan diunduh dalam format file <code>.xlsx</code>.`,
+                confirmText: 'Ya, Unduh File',
+                cancelText: 'Batal',
+                onConfirm: () => {
+                    window.location.href = `/export?date=${encodeURIComponent(dateVal)}`;
+                }
+            });
+        }
+
+        // 6. Pencarian Nama dalam Tabel
+        function filterTable() {
+            const query = document.getElementById('tableSearch').value.toLowerCase();
+            document.querySelectorAll('.log-row').forEach(row => {
+                const name = row.getAttribute('data-name');
+                row.style.display = name.includes(query) ? '' : 'none';
+            });
+        }
+
+        // Tutup modal/pop-up via klik backdrop atau tombol Escape
+        addModal.addEventListener('click', (e) => {
+            if (e.target === addModal) closeAddModal();
+        });
+        sweetModal.addEventListener('click', (e) => {
+            if (e.target === sweetModal) closeSweetPopup();
+        });
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'Escape') {
+                if (sweetModal.classList.contains('show')) {
+                    closeSweetPopup();
+                } else if (addModal.classList.contains('show')) {
+                    closeAddModal();
+                }
+            }
+        });
+        // Custom Calendar Engine
+        const datePickerMenu = document.getElementById('customCalendarMenu');
+        const dateChevron = document.getElementById('dateChevron');
+        const filterDateInput = document.getElementById('filterDateInput');
+        const dateDisplayLabel = document.getElementById('dateDisplayLabel');
+
+        const ID_MONTHS = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
+        const selectedDateParts = filterDateInput.value.split('-').map(Number);
+        let calViewYear = selectedDateParts[0];
+        let calViewMonth = selectedDateParts[1] - 1;
+
+        function formatIndoDate(isoStr) {
+            const [y, m, d] = isoStr.split('-').map(Number);
+            return `${d} ${ID_MONTHS[m - 1]} ${y}`;
+        }
+        dateDisplayLabel.innerText = formatIndoDate(filterDateInput.value);
+
+        function toggleDatePicker() {
+            const isOpen = datePickerMenu.classList.toggle('open');
+            dateChevron.classList.toggle('rotate-180', isOpen);
+            if (isOpen) renderCalendar();
+        }
+
+        function changeCalMonth(delta) {
+            calViewMonth += delta;
+            if (calViewMonth < 0) { calViewMonth = 11; calViewYear--; }
+            if (calViewMonth > 11) { calViewMonth = 0; calViewYear++; }
+            renderCalendar();
+        }
+
+        function renderCalendar() {
+            document.getElementById('calMonthYear').innerText = `${ID_MONTHS[calViewMonth]} ${calViewYear}`;
+            const grid = document.getElementById('calDaysGrid');
+            grid.innerHTML = '';
+
+            const firstDay = new Date(calViewYear, calViewMonth, 1).getDay();
+            const daysInMonth = new Date(calViewYear, calViewMonth + 1, 0).getDate();
+            const todayIso = new Date().toLocaleDateString('en-CA'); // YYYY-MM-DD lokal
+            const activeIso = filterDateInput.value;
+
+            for (let i = 0; i < firstDay; i++) {
+                grid.innerHTML += `<span></span>`;
+            }
+
+            for (let day = 1; day <= daysInMonth; day++) {
+                const iso = `${calViewYear}-${String(calViewMonth + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+                const isSelected = iso === activeIso;
+                const isToday = iso === todayIso;
+
+                let btnClass = 'h-8 w-8 mx-auto rounded-lg font-mono text-xs flex items-center justify-center transition-all active:scale-90 ';
+                if (isSelected) {
+                    btnClass += 'bg-stone-900 text-white font-bold shadow-xs';
+                } else if (isToday) {
+                    btnClass += 'bg-emerald-50 text-emerald-700 font-bold border border-emerald-200 hover:bg-emerald-100';
+                } else {
+                    btnClass += 'text-stone-700 hover:bg-stone-100 font-medium';
+                }
+
+                grid.innerHTML += `<button type="button" onclick="pickCalDate('${iso}')" class="${btnClass}">${day}</button>`;
+            }
+        }
+
+        function pickCalDate(isoDate) {
+            filterDateInput.value = isoDate;
+            document.getElementById('filterForm').submit();
+        }
+
+        function selectQuickDate(offsetDays) {
+            const d = new Date();
+            d.setDate(d.getDate() + offsetDays);
+            pickCalDate(d.toLocaleDateString('en-CA'));
+        }
+
+        // Tutup kalender saat klik di luar area kalender
+        document.addEventListener('click', (e) => {
+            const wrapper = document.getElementById('datePickerWrapper');
+            if (wrapper && !wrapper.contains(e.target)) {
+                datePickerMenu.classList.remove('open');
+                dateChevron.classList.remove('rotate-180');
+            }
+        });
+    </script>
+</body>
+</html>
